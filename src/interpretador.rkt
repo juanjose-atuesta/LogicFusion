@@ -503,15 +503,36 @@
   (lambda (t val)
     (cases tipo t
       (tipo-void () #t)
-      (tipo-int () (integer? val))
+      (tipo-int () (and (integer? val) (exact? val)))   ;;3.0 ya no es int
       (tipo-float () (number? val))
       (tipo-string () (string? val))
       (tipo-bool () (boolean? val))
       (tipo-sat () #t)
       (tipo-proc () (procval? val))
-      (tipo-list (t1) (list? val))
-      (tipo-vector (t1) (vector? val))
-      (tipo-dict (t1 t2) #t))))
+      ;;los tres tipos compuestos validan elementos y tipo declarado
+      (tipo-list (t1)
+        (lista-matches? val (lambda (x) (type-matches? t1 x))))
+      (tipo-vector (t1)
+        (vector-matches? val (lambda (x) (type-matches? t1 x))
+                         (tipo->texto t1) (lambda () (default-valor t1))))
+      (tipo-dict (t1 t2)
+        (dict-matches? val (lambda (x) (type-matches? t1 x)) (tipo->texto t1)
+                           (lambda (x) (type-matches? t2 x)) (tipo->texto t2))))))
+
+;;valor por defecto de cada tipo (lo usa make-vector(n))
+(define default-valor
+  (lambda (t)
+    (cases tipo t
+      (tipo-int () 0)
+      (tipo-float () 0.0)
+      (tipo-string () "")
+      (tipo-bool () #f)
+      (tipo-void () 0)
+      (tipo-list (t1) '())
+      (tipo-vector (t1) (vector-nuevo '()))
+      (tipo-dict (t1 t2) (dict-vacio))
+      (tipo-sat () (eopl:error 'make-vector "No hay valor por defecto para sat"))
+      (tipo-proc () (eopl:error 'make-vector "No hay valor por defecto para proc")))))
 ;;tipo -> texto: tipo para los mensajes de error
 (define tipo->texto
   (lambda (t)
