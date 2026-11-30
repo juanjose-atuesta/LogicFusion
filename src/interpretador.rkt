@@ -130,6 +130,139 @@
         (cdr ls)
         (cons (car ls) (lista-eliminar (cdr ls) (- pos 1))))))
 
+;;;; ---- vectores ----
+;; Vectores MUTABLES y redimensionables: vector<T>
+;;
+;; Representacion (idea de la Clase 16: estado mutable detras de
+;; una referencia). Un vector-val tiene:
+;;   meta : caja con #f (vector sin tipo todavia, p.ej. un literal)
+;;          o (cons descripcion-del-tipo-elemento ok?)
+;;   data : caja con un vector de Racket. Para crecer/encoger se
+;;          construye uno nuevo y se guarda en la caja, asi todas las
+;;          referencias al mismo vector-val ven el cambio.
+;; ok? es un predicado (lambda (valor) bool) que construye el
+;; interpretador a partir de type-matches? del tipo T.
+
+(define-datatype vector-val vector-val?
+  (a-vector (meta caja?) (data caja?)))
+
+;; marca para posiciones creadas con make-vector(n) antes de conocer T
+(define sin-inicializar 'sin-inicializar)
+
+;; ---------- acceso interno ----------
+(define vector-lista
+  (lambda (v)
+    (cases vector-val v
+      (a-vector (meta data) (vector->list (caja-valor data))))))
+
+(define vector-guardar!
+  (lambda (v lst)
+    (cases vector-val v
+      (a-vector (meta data) (caja-set! data (list->vector lst))))))
+
+(define vector-largo
+  (lambda (v) (length (vector-lista v))))
+
+(define exigir-vector
+  (lambda (quien v)
+    (if (vector-val? v)
+        v
+        (eopl:error quien "Se esperaba un vector y llego ~s" v))))
+
+(define vector-validar-elem
+  (lambda (quien v val)
+    (cases vector-val v
+      (a-vector (meta data)
+        (let ((m (caja-valor meta)))
+          (if (and m (not ((cdr m) val)))
+              (eopl:error quien "Error de tipo: el vector es de ~s y llego ~s" (car m) val)
+              #t))))))
+
+(define exigir-posicion
+  (lambda (quien pos maximo-exclusivo)
+    (if (and (entero-exacto? pos) (>= pos 0) (< pos maximo-exclusivo))
+        #t
+        (eopl:error quien "Posicion fuera de rango: ~s (el vector tiene ~s elementos)"
+                    pos maximo-exclusivo))))
+
+;; ---------- constructores ----------
+;; Literal [e1, e2, ...]: aun no sabe su tipo; lo adopta al declararse
+(define vector-nuevo
+  (lambda (elems) (a-vector (caja #f) (caja (list->vector elems)))))
+
+;; make-vector(n): n posiciones; se rellenan segun el tipo al declararse
+(define vector-make
+  (lambda (n)
+    (if (and (entero-exacto? n) (>= n 0))
+        (a-vector (caja #f) (caja (make-vector n sin-inicializar)))
+        (eopl:error 'make-vector "El tamano debe ser un entero >= 0, llego ~s" n))))
+
+;; ---------- primitivas ----------
+(define vector-ref-val
+  (lambda (v pos)
+    (exigir-vector 'ref-vector v)
+    (exigir-posicion 'ref-vector pos (vector-largo v))
+    (let ((x (list-ref (vector-lista v) pos)))
+      (if (eq? x sin-inicializar)
+          (eopl:error 'ref-vector "Posicion ~s sin inicializar (el vector no tiene tipo)" pos)
+          x))))
+
+;; modifica en el lugar; retorna el mismo vector
+(define vector-set-val!
+  (lambda (v pos val)
+    (exigir-vector 'set-vector v)
+    (exigir-posicion 'set-vector pos (vector-largo v))
+    (vector-validar-elem 'set-vector v val)
+    (cases vector-val v
+      (a-vector (meta data) (vector-set! (caja-valor data) pos val)))
+    v))
+
+(define vector-append!
+  (lambda (v val)
+    (exigir-vector 'append-vector v)
+    (vector-validar-elem 'append-vector v val)
+    (vector-guardar! v (append (vector-lista v) (list val)))
+    v))
+
+;; elimina pos y corre una posicion a la izquierda lo que estaba a la derecha
+(define vector-delete-val!
+  (lambda (v pos)
+    (exigir-vector 'delete-val-vector v)
+    (exigir-posicion 'delete-val-vector pos (vector-largo v))
+    (vector-guardar! v (lista-eliminar (vector-lista v) pos))
+    v))
+
+;; inserta val en pos y corre una posicion a la derecha lo que estaba desde pos
+;; (pos = largo equivale a append)
+(define vector-insert-val!
+  (lambda (v pos val)
+    (exigir-vector 'insert-val-vector v)
+    (exigir-posicion 'insert-val-vector pos (+ (vector-largo v) 1))
+    (vector-validar-elem 'insert-val-vector v val)
+    (vector-guardar! v (lista-insertar (vector-lista v) pos val))
+    v))
+
+;; ---------- validacion de tipo (para type-matches?) ----------
+;; ok?     : predicado de los elementos (type-matches? T x)
+;; desc    : (tipo->texto T), sirve para comparar vector<int> con vector<float>
+;; default : thunk que da el valor por defecto de T (para make-vector)
+(define vector-matches?
+  (lambda (val ok? desc default)
+    (and (vector-val? val)
+         (cases vector-val val
+           (a-vector (meta data)
+             (let ((m (caja-valor meta)))
+               (if m
+                   (equal? (car m) desc)          ; ya tiene tipo: debe coincidir
+                   ;; sin tipo: rellenar, validar y ADOPTAR el tipo declarado
+                   (let ((nuevos (map (lambda (x) (if (eq? x sin-inicializar) (default) x))
+                                      (vector->list (caja-valor data)))))
+                     (if (todos? ok? nuevos)
+                         (begin (caja-set! data (list->vector nuevos))
+                                (caja-set! meta (cons desc ok?))
+                                #t)
+                         #f)))))))))
+
 ;; ================= fin bloque Integrante 3 =================
 
 ;;Sistema de tipos y validacion
