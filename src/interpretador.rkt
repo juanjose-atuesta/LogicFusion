@@ -548,6 +548,23 @@
       (tipo-vector (t1) (list 'vector (tipo->texto t1)))
       (tipo-dict (t1 t2) (list 'dict (tipo->texto t1) (tipo->texto t2))))))
 
+;;variante de prim-datos -> simbolo que entiende apply-prim-datos
+(define prim-datos->simbolo
+  (lambda (p)
+    (cases prim-datos p
+      (prim-empty? () 'empty?) (prim-list? () 'list?) (prim-make-list () 'make-list)
+      (prim-head () 'head) (prim-tail () 'tail) (prim-append () 'append)
+      (prim-ref-list () 'ref-list) (prim-length () 'length)
+      (prim-vector? () 'vector?) (prim-make-vector () 'make-vector)
+      (prim-ref-vector () 'ref-vector) (prim-set-vector () 'set-vector)
+      (prim-append-vector () 'append-vector)
+      (prim-delete-val-vector () 'delete-val-vector)
+      (prim-insert-val-vector () 'insert-val-vector)
+      (prim-dict? () 'dict?) (prim-create-dict () 'create-dict) (prim-make-dict () 'make-dict)
+      (prim-ref-dict () 'ref-dict) (prim-set-dict () 'set-dict)
+      (prim-append-dict () 'append-dict) (prim-keys-dict () 'keys-dict)
+      (prim-values-dict () 'values-dict))))
+
 ;;Referencias basado en el interpretador_asign, ademas de la posicion y el vector, guarda el tipo si es const
 (define-datatype reference reference?
   (a-ref (position integer?)
@@ -713,8 +730,13 @@
                  (eval-bloque blq env))
       (locals-exp (decls blq)
                   (eval-bloque blq (extend-env-globals decls env)))
-      ;;temporal: se quita cuando esten los casos de estructuras de datos
-      (else (eopl:error 'eval-expression "estructuras de datos aun no implementadas")))))
+      ;;estructuras de datos: literales y primitivas
+      (empty-lit () '())
+      (list-lit (rands) (eval-args rands env))
+      (vector-lit (rands) (vector-nuevo (eval-args rands env)))
+      (dict-lit (ks vs) (dict-nuevo (eval-args ks env) (eval-args vs env)))
+      (prim-datos-exp (p rands)
+                      (apply-prim-datos (prim-datos->simbolo p) (eval-args rands env))))))
 
 (define eval-bloque
   (lambda (blq env)
