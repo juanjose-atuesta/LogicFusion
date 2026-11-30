@@ -91,6 +91,47 @@
      (lambda (pgm) (eval-program pgm))
      (sllgen:make-stream-parser scanner-spec grammar)))
 
+;; ============================================================
+;; ESTRUCTURAS DE DATOS - Integrante 3 (listas, vectores, diccionarios)
+;; ============================================================
+;;;; ---- utilidades ----
+;; Utilidades pequenas que #lang eopl no trae (cajas, andmap, ...).
+
+;; "Caja" mutable = vector de una sola posicion (eopl no trae box).
+;; La usamos para que vectores y diccionarios puedan cambiar de
+;; tamano SIN cambiar de identidad (mutacion en el lugar).
+(define caja (lambda (v) (vector v)))
+(define caja? (lambda (x) (and (vector? x) (= (vector-length x) 1))))
+(define caja-valor (lambda (c) (vector-ref c 0)))
+(define caja-set! (lambda (c v) (vector-set! c 0 v)))
+
+;; andmap simplificado (eopl no trae andmap)
+(define todos?
+  (lambda (pred ls)
+    (cond ((null? ls) #t)
+          ((pred (car ls)) (todos? pred (cdr ls)))
+          (else #f))))
+
+;; 3 es entero exacto; 3.0 NO (integer? 3.0 es #t en Racket!)
+(define entero-exacto?
+  (lambda (x) (and (number? x) (integer? x) (exact? x))))
+
+;; (lista-insertar '(a b c) 1 'x) => (a x b c)      0 <= pos <= largo
+(define lista-insertar
+  (lambda (ls pos val)
+    (if (= pos 0)
+        (cons val ls)
+        (cons (car ls) (lista-insertar (cdr ls) (- pos 1) val)))))
+
+;; (lista-eliminar '(a b c) 1) => (a c)             0 <= pos < largo
+(define lista-eliminar
+  (lambda (ls pos)
+    (if (= pos 0)
+        (cdr ls)
+        (cons (car ls) (lista-eliminar (cdr ls) (- pos 1))))))
+
+;; ================= fin bloque Integrante 3 =================
+
 ;;Sistema de tipos y validacion
 ;;Usa el datatype tipo que se genera con sllgen
 (define type-matches?
