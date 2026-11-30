@@ -47,13 +47,13 @@
     (sentencia ("switch" expresion "{" (arbno "case" expresion ":" bloque) "default" ":" bloque "}") sent-switch)
     (sentencia ("while" "(" expresion ")" bloque) sent-while)
     (sentencia ("for" "(" expresion ";" expresion ";" expresion ")" bloque) sent-for)
-    ;;Estructuras de datos (Integrante 3)
-    ;;literales
+    ;; listas, vectores y diccionarios
+    ;; literales
     (expresion ("empty") empty-lit)
     (expresion ("list" "(" (separated-list expresion ",") ")") list-lit)
     (expresion ("[" (separated-list expresion ",") "]") vector-lit)
     (expresion ("{" (separated-list expresion ":" expresion ",") "}") dict-lit)
-    ;;llamado a primitivas de datos
+    ;; primitivas de datos
     (expresion (prim-datos "(" (separated-list expresion ",") ")") prim-datos-exp)
     (prim-datos ("empty?") prim-empty?)
     (prim-datos ("list?") prim-list?)
@@ -91,65 +91,50 @@
      (lambda (pgm) (eval-program pgm))
      (sllgen:make-stream-parser scanner-spec grammar)))
 
-;; ============================================================
-;; ESTRUCTURAS DE DATOS - Integrante 3 (listas, vectores, diccionarios)
-;; ============================================================
-;;;; ---- utilidades ----
-;; Utilidades pequenas que #lang eopl no trae (cajas, andmap, ...).
+;; utilidades que #lang eopl no trae
 
-;; "Caja" mutable = vector de una sola posicion (eopl no trae box).
-;; La usamos para que vectores y diccionarios puedan cambiar de
-;; tamano SIN cambiar de identidad (mutacion en el lugar).
+;; caja mutable: vector de una sola posicion (eopl no trae box)
+;; permite que vectores y dicts cambien de tamano sin perder su identidad
 (define caja (lambda (v) (vector v)))
 (define caja? (lambda (x) (and (vector? x) (= (vector-length x) 1))))
 (define caja-valor (lambda (c) (vector-ref c 0)))
 (define caja-set! (lambda (c v) (vector-set! c 0 v)))
 
-;; andmap simplificado (eopl no trae andmap)
+;; andmap simplificado
 (define todos?
   (lambda (pred ls)
     (cond ((null? ls) #t)
           ((pred (car ls)) (todos? pred (cdr ls)))
           (else #f))))
 
-;; 3 es entero exacto; 3.0 NO (integer? 3.0 es #t en Racket!)
+;; entero exacto: 3 si, 3.0 no (integer? 3.0 da #t en racket)
 (define entero-exacto?
   (lambda (x) (and (number? x) (integer? x) (exact? x))))
 
-;; (lista-insertar '(a b c) 1 'x) => (a x b c)      0 <= pos <= largo
+;; inserta val en la posicion pos
 (define lista-insertar
   (lambda (ls pos val)
     (if (= pos 0)
         (cons val ls)
         (cons (car ls) (lista-insertar (cdr ls) (- pos 1) val)))))
 
-;; (lista-eliminar '(a b c) 1) => (a c)             0 <= pos < largo
+;; elimina el elemento en la posicion pos
 (define lista-eliminar
   (lambda (ls pos)
     (if (= pos 0)
         (cdr ls)
         (cons (car ls) (lista-eliminar (cdr ls) (- pos 1))))))
 
-;;;; ---- vectores ----
-;; Vectores MUTABLES y redimensionables: vector<T>
-;;
-;; Representacion (idea de la Clase 16: estado mutable detras de
-;; una referencia). Un vector-val tiene:
-;;   meta : caja con #f (vector sin tipo todavia, p.ej. un literal)
-;;          o (cons descripcion-del-tipo-elemento ok?)
-;;   data : caja con un vector de Racket. Para crecer/encoger se
-;;          construye uno nuevo y se guarda en la caja, asi todas las
-;;          referencias al mismo vector-val ven el cambio.
-;; ok? es un predicado (lambda (valor) bool) que construye el
-;; interpretador a partir de type-matches? del tipo T.
+;; vectores mutables que pueden crecer
+;; los datos van en una caja: al crecer se cambia lo de adentro y todas
+;; las variables que apuntan al mismo vector ven el cambio
 
 (define-datatype vector-val vector-val?
   (a-vector (meta caja?) (data caja?)))
 
-;; marca para posiciones creadas con make-vector(n) antes de conocer T
+;; marca para posiciones de make-vector(n) que aun no tienen valor
 (define sin-inicializar 'sin-inicializar)
 
-;; ---------- acceso interno ----------
 (define vector-lista
   (lambda (v)
     (cases vector-val v
@@ -185,19 +170,17 @@
         (eopl:error quien "Posicion fuera de rango: ~s (el vector tiene ~s elementos)"
                     pos maximo-exclusivo))))
 
-;; ---------- constructores ----------
-;; Literal [e1, e2, ...]: aun no sabe su tipo; lo adopta al declararse
+;; literal [e1, e2, ...]: no tiene tipo hasta que se declara la variable
 (define vector-nuevo
   (lambda (elems) (a-vector (caja #f) (caja (list->vector elems)))))
 
-;; make-vector(n): n posiciones; se rellenan segun el tipo al declararse
+;; make-vector(n): las posiciones se llenan con el valor por defecto al declararse
 (define vector-make
   (lambda (n)
     (if (and (entero-exacto? n) (>= n 0))
         (a-vector (caja #f) (caja (make-vector n sin-inicializar)))
         (eopl:error 'make-vector "El tamano debe ser un entero >= 0, llego ~s" n))))
 
-;; ---------- primitivas ----------
 (define vector-ref-val
   (lambda (v pos)
     (exigir-vector 'ref-vector v)
@@ -207,7 +190,7 @@
           (eopl:error 'ref-vector "Posicion ~s sin inicializar (el vector no tiene tipo)" pos)
           x))))
 
-;; modifica en el lugar; retorna el mismo vector
+;; modifica en el lugar y retorna el mismo vector
 (define vector-set-val!
   (lambda (v pos val)
     (exigir-vector 'set-vector v)
@@ -224,7 +207,7 @@
     (vector-guardar! v (append (vector-lista v) (list val)))
     v))
 
-;; elimina pos y corre una posicion a la izquierda lo que estaba a la derecha
+;; elimina pos y corre a la izquierda lo que sigue
 (define vector-delete-val!
   (lambda (v pos)
     (exigir-vector 'delete-val-vector v)
@@ -232,8 +215,7 @@
     (vector-guardar! v (lista-eliminar (vector-lista v) pos))
     v))
 
-;; inserta val en pos y corre una posicion a la derecha lo que estaba desde pos
-;; (pos = largo equivale a append)
+;; inserta val en pos y corre a la derecha lo que sigue (pos = largo es append)
 (define vector-insert-val!
   (lambda (v pos val)
     (exigir-vector 'insert-val-vector v)
@@ -242,10 +224,8 @@
     (vector-guardar! v (lista-insertar (vector-lista v) pos val))
     v))
 
-;; ---------- validacion de tipo (para type-matches?) ----------
-;; ok?     : predicado de los elementos (type-matches? T x)
-;; desc    : (tipo->texto T), sirve para comparar vector<int> con vector<float>
-;; default : thunk que da el valor por defecto de T (para make-vector)
+;; valida tipo de los elementos y adopta el tipo declarado
+;; desc sirve para distinguir vector<int> de vector<float>
 (define vector-matches?
   (lambda (val ok? desc default)
     (and (vector-val? val)
@@ -254,7 +234,7 @@
              (let ((m (caja-valor meta)))
                (if m
                    (equal? (car m) desc)          ; ya tiene tipo: debe coincidir
-                   ;; sin tipo: rellenar, validar y ADOPTAR el tipo declarado
+                   ;; sin tipo: rellena, valida y adopta el tipo declarado
                    (let ((nuevos (map (lambda (x) (if (eq? x sin-inicializar) (default) x))
                                       (vector->list (caja-valor data)))))
                      (if (todos? ok? nuevos)
@@ -263,13 +243,8 @@
                                 #t)
                          #f)))))))))
 
-;;;; ---- diccionarios ----
-;; Diccionarios MUTABLES: dict<T, U>
-;; Claves unicas e inmutables; valores mutables a traves de la clave.
-;;
-;; Representacion: caja con una lista de pares (clave . valor) que
-;; conserva el orden de insercion.
-;;   meta : caja con #f (sin tipo aun) o (list kdesc kok? vdesc vok?)
+;; diccionarios mutables con claves unicas
+;; los pares (clave . valor) van en una caja, en orden de insercion
 
 (define-datatype dict-val dict-val?
   (a-dict (meta caja?) (data caja?)))
@@ -292,7 +267,7 @@
           ((member (car ks) (cdr ks)) #f)
           (else (sin-claves-repetidas? (cdr ks))))))
 
-;; valida clave y valor contra el tipo del diccionario (si ya lo tiene)
+;; valida clave y valor contra el tipo del diccionario, si ya lo tiene
 (define dict-validar
   (lambda (quien d k v)
     (cases dict-val d
@@ -305,8 +280,7 @@
                  (eopl:error quien "Error de tipo en el valor: se esperaba ~s y llego ~s" (caddr m) v))
                 (else #t)))))))
 
-;; ---------- constructores ----------
-;; Literal { k1 : v1, k2 : v2 }  y  make-dict(lista-claves, lista-valores)
+;; literal {k: v, ...} y make-dict(claves, valores)
 (define dict-nuevo
   (lambda (ks vs)
     (cond ((not (= (length ks) (length vs)))
@@ -318,7 +292,6 @@
 ;; create-dict()
 (define dict-vacio (lambda () (dict-nuevo '() '())))
 
-;; ---------- primitivas ----------
 (define dict-ref-val
   (lambda (d k)
     (exigir-dict 'ref-dict d)
@@ -338,7 +311,7 @@
           (append (dict-pares d) (list (cons k v)))))
     d))
 
-;; agrega un par NUEVO; error si la clave ya estaba (para eso esta set-dict)
+;; agrega un par nuevo, error si la clave ya existe
 (define dict-append!
   (lambda (d k v)
     (exigir-dict 'append-dict d)
@@ -354,7 +327,7 @@
 (define dict-values
   (lambda (d) (exigir-dict 'values-dict d) (map cdr (dict-pares d))))
 
-;; ---------- validacion de tipo (para type-matches?) ----------
+;; valida tipos de claves y valores y adopta el tipo declarado
 (define dict-matches?
   (lambda (val kok? kdesc vok? vdesc)
     (and (dict-val? val)
@@ -368,11 +341,8 @@
                        (begin (caja-set! meta (list kdesc kok? vdesc vok?)) #t)
                        #f))))))))
 
-;;;; ---- listas ----
-;; Listas INMUTABLES: list<T>
-;; Se representan directamente como listas de Racket. Ninguna
-;; primitiva las modifica: make-list, tail y append crean listas nuevas.
-;; (Por eso el Integrante 4 NO debe representar sat con listas de Racket.)
+;; listas inmutables, se representan como listas de racket
+;; ninguna primitiva las modifica: make-list, tail y append crean listas nuevas
 
 (define es-lista? (lambda (x) (list? x)))
 
@@ -382,7 +352,7 @@
         x
         (eopl:error quien "Se esperaba una lista y llego ~s" x))))
 
-;; "clase" de un valor, para exigir que los elementos sean del mismo tipo
+;; clase de un valor, para exigir elementos del mismo tipo
 (define clase-valor
   (lambda (x)
     (cond ((entero-exacto? x) 'int)
@@ -399,7 +369,7 @@
 (define lista-vacia?
   (lambda (lst) (exigir-lista 'empty? lst) (null? lst)))
 
-;; make-list(elem, lst): elem al inicio de lst (nueva lista)
+;; make-list(elem, lst): agrega elem al inicio (lista nueva)
 (define lista-make
   (lambda (elem lst)
     (exigir-lista 'make-list lst)
@@ -442,13 +412,11 @@
 (define lista-length
   (lambda (lst) (exigir-lista 'length lst) (length lst)))
 
-;; para type-matches?: ok? valida cada elemento (type-matches? T x)
+;; valida el tipo de cada elemento
 (define lista-matches?
   (lambda (val ok?) (and (list? val) (todos? ok? val))))
 
-;;;; ---- despachador de primitivas de datos ----
-;; Punto unico de enganche con el interpretador: despacha las
-;; primitivas de estructuras de datos por nombre (simbolo).
+;; despacha las primitivas de datos por nombre
 
 (define exigir-aridad
   (lambda (nombre args n)
@@ -460,7 +428,7 @@
 (define apply-prim-datos
   (lambda (nombre args)
     (case nombre
-      ;; ---- listas ----
+      ;; listas
       ((empty?)  (exigir-aridad nombre args 1) (lista-vacia? (car args)))
       ((list?)   (exigir-aridad nombre args 1) (es-lista? (car args)))
       ((make-list) (exigir-aridad nombre args 2) (lista-make (car args) (cadr args)))
@@ -469,7 +437,7 @@
       ((append)  (exigir-aridad nombre args 2) (lista-append (car args) (cadr args)))
       ((ref-list) (exigir-aridad nombre args 2) (lista-ref (car args) (cadr args)))
       ((length)  (exigir-aridad nombre args 1) (lista-length (car args)))
-      ;; ---- vectores ----
+      ;; vectores
       ((vector?) (exigir-aridad nombre args 1) (vector-val? (car args)))
       ((make-vector) (exigir-aridad nombre args 1) (vector-make (car args)))
       ((ref-vector) (exigir-aridad nombre args 2) (vector-ref-val (car args) (cadr args)))
@@ -480,7 +448,7 @@
                            (vector-delete-val! (car args) (cadr args)))
       ((insert-val-vector) (exigir-aridad nombre args 3)
                            (vector-insert-val! (car args) (cadr args) (caddr args)))
-      ;; ---- diccionarios ----
+      ;; diccionarios
       ((dict?)   (exigir-aridad nombre args 1) (dict-val? (car args)))
       ((create-dict) (exigir-aridad nombre args 0) (dict-vacio))
       ((make-dict) (exigir-aridad nombre args 2)
@@ -494,8 +462,6 @@
       ((keys-dict)   (exigir-aridad nombre args 1) (dict-keys (car args)))
       ((values-dict) (exigir-aridad nombre args 1) (dict-values (car args)))
       (else (eopl:error 'apply-prim-datos "Primitiva desconocida: ~s" nombre)))))
-
-;; ================= fin bloque Integrante 3 =================
 
 ;;Sistema de tipos y validacion
 ;;Usa el datatype tipo que se genera con sllgen
@@ -548,7 +514,7 @@
       (tipo-vector (t1) (list 'vector (tipo->texto t1)))
       (tipo-dict (t1 t2) (list 'dict (tipo->texto t1) (tipo->texto t2))))))
 
-;;variante de prim-datos -> simbolo que entiende apply-prim-datos
+;; convierte la primitiva en el simbolo que usa apply-prim-datos
 (define prim-datos->simbolo
   (lambda (p)
     (cases prim-datos p
@@ -864,9 +830,7 @@ PROGRAM { proc main() {
 GLOBALS { int a = 10; proc cambia = lambda(int x) { set x -> 99; return x; }; }
 PROGRAM { proc main() { return BLOCK { call cambia(a); a; }; } }"))
 
-;; ------------------------------------------------------------
-;; Pruebas de estructuras de datos (cada una es un programa completo)
-;; ------------------------------------------------------------
+;; pruebas de estructuras de datos
 (define correr (lambda (src) (eval-program (scan&parse src))))
 (define mostrar
   (lambda (v)
@@ -927,7 +891,4 @@ PROGRAM { proc main() { return BLOCK { call cambia(a); a; }; } }"))
   (armar-programa "vector<int> v = [1]; dict<string,int> d = create-dict(); list<int> l = empty;"
             "if (vector?(v)) { if (dict?(d)) { if (list?(l)) { return 111; } else { return 0; } } else { return 0; } } else { return 0; }"))
 
-;; ---- errores esperados ----
-;; El interprete usa eopl:error (aborta), asi que los casos de error
-;; (tipos que no coinciden, posiciones fuera de rango, claves repetidas)
-;; se prueban uno por uno y no aqui.
+;; los casos de error se prueban aparte porque eopl:error detiene la ejecucion
