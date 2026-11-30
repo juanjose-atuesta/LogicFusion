@@ -446,6 +446,55 @@
 (define lista-matches?
   (lambda (val ok?) (and (list? val) (todos? ok? val))))
 
+;;;; ---- despachador de primitivas de datos ----
+;; Punto unico de enganche con el interpretador: despacha las
+;; primitivas de estructuras de datos por nombre (simbolo).
+
+(define exigir-aridad
+  (lambda (nombre args n)
+    (if (= (length args) n)
+        #t
+        (eopl:error nombre "Numero de argumentos incorrecto: se esperaban ~s y llegaron ~s"
+                    n (length args)))))
+
+(define apply-prim-datos
+  (lambda (nombre args)
+    (case nombre
+      ;; ---- listas ----
+      ((empty?)  (exigir-aridad nombre args 1) (lista-vacia? (car args)))
+      ((list?)   (exigir-aridad nombre args 1) (es-lista? (car args)))
+      ((make-list) (exigir-aridad nombre args 2) (lista-make (car args) (cadr args)))
+      ((head)    (exigir-aridad nombre args 1) (lista-head (car args)))
+      ((tail)    (exigir-aridad nombre args 1) (lista-tail (car args)))
+      ((append)  (exigir-aridad nombre args 2) (lista-append (car args) (cadr args)))
+      ((ref-list) (exigir-aridad nombre args 2) (lista-ref (car args) (cadr args)))
+      ((length)  (exigir-aridad nombre args 1) (lista-length (car args)))
+      ;; ---- vectores ----
+      ((vector?) (exigir-aridad nombre args 1) (vector-val? (car args)))
+      ((make-vector) (exigir-aridad nombre args 1) (vector-make (car args)))
+      ((ref-vector) (exigir-aridad nombre args 2) (vector-ref-val (car args) (cadr args)))
+      ((set-vector) (exigir-aridad nombre args 3)
+                    (vector-set-val! (car args) (cadr args) (caddr args)))
+      ((append-vector) (exigir-aridad nombre args 2) (vector-append! (car args) (cadr args)))
+      ((delete-val-vector) (exigir-aridad nombre args 2)
+                           (vector-delete-val! (car args) (cadr args)))
+      ((insert-val-vector) (exigir-aridad nombre args 3)
+                           (vector-insert-val! (car args) (cadr args) (caddr args)))
+      ;; ---- diccionarios ----
+      ((dict?)   (exigir-aridad nombre args 1) (dict-val? (car args)))
+      ((create-dict) (exigir-aridad nombre args 0) (dict-vacio))
+      ((make-dict) (exigir-aridad nombre args 2)
+                   (dict-nuevo (exigir-lista 'make-dict (car args))
+                               (exigir-lista 'make-dict (cadr args))))
+      ((ref-dict) (exigir-aridad nombre args 2) (dict-ref-val (car args) (cadr args)))
+      ((set-dict) (exigir-aridad nombre args 3)
+                  (dict-set-val! (car args) (cadr args) (caddr args)))
+      ((append-dict) (exigir-aridad nombre args 3)
+                     (dict-append! (car args) (cadr args) (caddr args)))
+      ((keys-dict)   (exigir-aridad nombre args 1) (dict-keys (car args)))
+      ((values-dict) (exigir-aridad nombre args 1) (dict-values (car args)))
+      (else (eopl:error 'apply-prim-datos "Primitiva desconocida: ~s" nombre)))))
+
 ;; ================= fin bloque Integrante 3 =================
 
 ;;Sistema de tipos y validacion
