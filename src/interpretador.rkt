@@ -368,6 +368,84 @@
                        (begin (caja-set! meta (list kdesc kok? vdesc vok?)) #t)
                        #f))))))))
 
+;;;; ---- listas ----
+;; Listas INMUTABLES: list<T>
+;; Se representan directamente como listas de Racket. Ninguna
+;; primitiva las modifica: make-list, tail y append crean listas nuevas.
+;; (Por eso el Integrante 4 NO debe representar sat con listas de Racket.)
+
+(define es-lista? (lambda (x) (list? x)))
+
+(define exigir-lista
+  (lambda (quien x)
+    (if (list? x)
+        x
+        (eopl:error quien "Se esperaba una lista y llego ~s" x))))
+
+;; "clase" de un valor, para exigir que los elementos sean del mismo tipo
+(define clase-valor
+  (lambda (x)
+    (cond ((entero-exacto? x) 'int)
+          ((number? x) 'float)
+          ((string? x) 'string)
+          ((boolean? x) 'bool)
+          ((list? x) 'list)
+          ((vector-val? x) 'vector)
+          ((dict-val? x) 'dict)
+          (else 'otro))))
+
+(define lista-vacia (lambda () '()))
+
+(define lista-vacia?
+  (lambda (lst) (exigir-lista 'empty? lst) (null? lst)))
+
+;; make-list(elem, lst): elem al inicio de lst (nueva lista)
+(define lista-make
+  (lambda (elem lst)
+    (exigir-lista 'make-list lst)
+    (if (and (not (null? lst))
+             (not (eq? (clase-valor elem) (clase-valor (car lst)))))
+        (eopl:error 'make-list "Los elementos deben ser del mismo tipo: ~s y ~s" elem (car lst))
+        (cons elem lst))))
+
+(define lista-head
+  (lambda (lst)
+    (exigir-lista 'head lst)
+    (if (null? lst)
+        (eopl:error 'head "La lista esta vacia")
+        (car lst))))
+
+(define lista-tail
+  (lambda (lst)
+    (exigir-lista 'tail lst)
+    (if (null? lst)
+        (eopl:error 'tail "La lista esta vacia")
+        (cdr lst))))
+
+(define lista-append
+  (lambda (a b)
+    (exigir-lista 'append a)
+    (exigir-lista 'append b)
+    (if (and (not (null? a)) (not (null? b))
+             (not (eq? (clase-valor (car a)) (clase-valor (car b)))))
+        (eopl:error 'append "Las listas deben tener elementos del mismo tipo")
+        (append a b))))
+
+(define lista-ref
+  (lambda (lst pos)
+    (exigir-lista 'ref-list lst)
+    (if (and (entero-exacto? pos) (>= pos 0) (< pos (length lst)))
+        (list-ref lst pos)
+        (eopl:error 'ref-list "Posicion fuera de rango: ~s (la lista tiene ~s elementos)"
+                    pos (length lst)))))
+
+(define lista-length
+  (lambda (lst) (exigir-lista 'length lst) (length lst)))
+
+;; para type-matches?: ok? valida cada elemento (type-matches? T x)
+(define lista-matches?
+  (lambda (val ok?) (and (list? val) (todos? ok? val))))
+
 ;; ================= fin bloque Integrante 3 =================
 
 ;;Sistema de tipos y validacion
