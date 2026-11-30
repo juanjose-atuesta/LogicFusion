@@ -864,3 +864,70 @@ PROGRAM { proc main() {
 GLOBALS { int a = 10; proc cambia = lambda(int x) { set x -> 99; return x; }; }
 PROGRAM { proc main() { return BLOCK { call cambia(a); a; }; } }"))
 
+;; ------------------------------------------------------------
+;; Pruebas de estructuras de datos (cada una es un programa completo)
+;; ------------------------------------------------------------
+(define correr (lambda (src) (eval-program (scan&parse src))))
+(define mostrar
+  (lambda (v)
+    (cond ((vector-val? v) (list 'vector (vector-lista v)))
+          ((dict-val? v) (list 'dict (dict-pares v)))
+          (else v))))
+(define prueba
+  (lambda (nombre esperado src)
+    (let ((r (mostrar (correr src))))
+      (if (equal? r esperado)
+          (begin (display "OK    ") (display nombre) (newline))
+          (begin (display "FALLO ") (display nombre) (display " => ") (write r) (newline))))))
+
+(define armar-programa
+  (lambda (globals body)
+    (string-append "GLOBALS { " globals " } PROGRAM { proc main() { " body " } }")))
+
+(prueba "list literal + head" 10
+  (armar-programa "list<int> nums = list(10, 20, 30);" "return head(nums);"))
+(prueba "tail" '(20 30)
+  (armar-programa "list<int> nums = list(10, 20, 30);" "return tail(nums);"))
+(prueba "empty + make-list" '(2 1)
+  (armar-programa "list<int> nums = make-list(2, make-list(1, empty));" "return nums;"))
+(prueba "append/length" 4
+  (armar-programa "list<int> a = list(1,2); list<int> b = list(3,4);" "return length(append(a, b));"))
+(prueba "ref-list" 20
+  (armar-programa "list<int> nums = list(10, 20, 30);" "return ref-list(nums, 1);"))
+(prueba "empty?" 1
+  (armar-programa "list<int> v = empty;" "if (empty?(v)) { return 1; } else { return 0; }"))
+(prueba "vector literal" '(vector (1 2 3))
+  (armar-programa "vector<int> v = [1, 2, 3];" "return v;"))
+(prueba "make-vector(3) declarado" '(vector (0 0 0))
+  (armar-programa "vector<int> v = make-vector(3);" "return v;"))
+(prueba "set/ref-vector" 50
+  (armar-programa "vector<int> v = [10, 20, 30];" "return BLOCK { set-vector(v, 1, 50); ref-vector(v, 1); };"))
+(prueba "append-vector" '(vector (10 20 30 40))
+  (armar-programa "vector<int> v = [10, 20, 30];" "append-vector(v, 40); return v;"))
+(prueba "delete-val-vector" '(vector (10 30 40))
+  (armar-programa "vector<int> v = [10, 20, 30, 40];" "delete-val-vector(v, 1); return v;"))
+(prueba "insert-val-vector" '(vector (10 -5 20 30 40))
+  (armar-programa "vector<int> v = [10, 20, 30, 40];" "insert-val-vector(v, 1, -5); return v;"))
+(prueba "vector mutado dentro de una funcion se ve afuera" '(vector (1 2 99))
+  (armar-programa "vector<int> v = [1, 2]; proc agrega = lambda(vector<int> w) { append-vector(w, 99); return 0; };"
+            "call agrega(v); return v;"))
+(prueba "dict literal + ref-dict" 25
+  (armar-programa "dict<string,int> edades = {\"Juan\": 25, \"Ana\": 30};" "return ref-dict(edades, \"Juan\");"))
+(prueba "set-dict reemplaza" 26
+  (armar-programa "dict<string,int> d = {\"Juan\": 25};" "set-dict(d, \"Juan\", 26); return ref-dict(d, \"Juan\");"))
+(prueba "append-dict + keys-dict" '("Juan" "Ana")
+  (armar-programa "dict<string,int> d = {\"Juan\": 25};" "append-dict(d, \"Ana\", 30); return keys-dict(d);"))
+(prueba "values-dict" '(25 30)
+  (armar-programa "dict<string,int> d = {\"Juan\": 25, \"Ana\": 30};" "return values-dict(d);"))
+(prueba "create-dict" 34
+  (armar-programa "dict<string,int> d = create-dict();" "set-dict(d, \"edad\", 34); return ref-dict(d, \"edad\");"))
+(prueba "dict<string,void>" '(dict (("Nombre" . "Juan") ("Edad" . 41)))
+  (armar-programa "dict<string,void> d = {\"Nombre\": \"Juan\", \"Edad\": 40};" "set-dict(d, \"Edad\", 41); return d;"))
+(prueba "vector? / dict? / list?" 111
+  (armar-programa "vector<int> v = [1]; dict<string,int> d = create-dict(); list<int> l = empty;"
+            "if (vector?(v)) { if (dict?(d)) { if (list?(l)) { return 111; } else { return 0; } } else { return 0; } } else { return 0; }"))
+
+;; ---- errores esperados ----
+;; El interprete usa eopl:error (aborta), asi que los casos de error
+;; (tipos que no coinciden, posiciones fuera de rango, claves repetidas)
+;; se prueban uno por uno y no aqui.
