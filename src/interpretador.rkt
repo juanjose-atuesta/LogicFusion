@@ -263,6 +263,111 @@
                                 #t)
                          #f)))))))))
 
+;;;; ---- diccionarios ----
+;; Diccionarios MUTABLES: dict<T, U>
+;; Claves unicas e inmutables; valores mutables a traves de la clave.
+;;
+;; Representacion: caja con una lista de pares (clave . valor) que
+;; conserva el orden de insercion.
+;;   meta : caja con #f (sin tipo aun) o (list kdesc kok? vdesc vok?)
+
+(define-datatype dict-val dict-val?
+  (a-dict (meta caja?) (data caja?)))
+
+(define dict-pares
+  (lambda (d) (cases dict-val d (a-dict (meta data) (caja-valor data)))))
+
+(define dict-guardar!
+  (lambda (d pares) (cases dict-val d (a-dict (meta data) (caja-set! data pares)))))
+
+(define exigir-dict
+  (lambda (quien d)
+    (if (dict-val? d)
+        d
+        (eopl:error quien "Se esperaba un diccionario y llego ~s" d))))
+
+(define sin-claves-repetidas?
+  (lambda (ks)
+    (cond ((null? ks) #t)
+          ((member (car ks) (cdr ks)) #f)
+          (else (sin-claves-repetidas? (cdr ks))))))
+
+;; valida clave y valor contra el tipo del diccionario (si ya lo tiene)
+(define dict-validar
+  (lambda (quien d k v)
+    (cases dict-val d
+      (a-dict (meta data)
+        (let ((m (caja-valor meta)))
+          (cond ((not m) #t)
+                ((not ((cadr m) k))
+                 (eopl:error quien "Error de tipo en la clave: se esperaba ~s y llego ~s" (car m) k))
+                ((not ((cadddr m) v))
+                 (eopl:error quien "Error de tipo en el valor: se esperaba ~s y llego ~s" (caddr m) v))
+                (else #t)))))))
+
+;; ---------- constructores ----------
+;; Literal { k1 : v1, k2 : v2 }  y  make-dict(lista-claves, lista-valores)
+(define dict-nuevo
+  (lambda (ks vs)
+    (cond ((not (= (length ks) (length vs)))
+           (eopl:error 'make-dict "Debe haber igual numero de claves y valores"))
+          ((not (sin-claves-repetidas? ks))
+           (eopl:error 'make-dict "Las claves del diccionario deben ser unicas: ~s" ks))
+          (else (a-dict (caja #f) (caja (map cons ks vs)))))))
+
+;; create-dict()
+(define dict-vacio (lambda () (dict-nuevo '() '())))
+
+;; ---------- primitivas ----------
+(define dict-ref-val
+  (lambda (d k)
+    (exigir-dict 'ref-dict d)
+    (let ((par (assoc k (dict-pares d))))
+      (if par
+          (cdr par)
+          (eopl:error 'ref-dict "La clave ~s no existe en el diccionario" k)))))
+
+;; inserta si la clave no existe, reemplaza el valor si ya existe
+(define dict-set-val!
+  (lambda (d k v)
+    (exigir-dict 'set-dict d)
+    (dict-validar 'set-dict d k v)
+    (dict-guardar! d
+      (if (assoc k (dict-pares d))
+          (map (lambda (p) (if (equal? (car p) k) (cons k v) p)) (dict-pares d))
+          (append (dict-pares d) (list (cons k v)))))
+    d))
+
+;; agrega un par NUEVO; error si la clave ya estaba (para eso esta set-dict)
+(define dict-append!
+  (lambda (d k v)
+    (exigir-dict 'append-dict d)
+    (dict-validar 'append-dict d k v)
+    (if (assoc k (dict-pares d))
+        (eopl:error 'append-dict "La clave ~s ya existe; use set-dict para cambiar su valor" k)
+        (dict-guardar! d (append (dict-pares d) (list (cons k v)))))
+    d))
+
+(define dict-keys
+  (lambda (d) (exigir-dict 'keys-dict d) (map car (dict-pares d))))
+
+(define dict-values
+  (lambda (d) (exigir-dict 'values-dict d) (map cdr (dict-pares d))))
+
+;; ---------- validacion de tipo (para type-matches?) ----------
+(define dict-matches?
+  (lambda (val kok? kdesc vok? vdesc)
+    (and (dict-val? val)
+         (cases dict-val val
+           (a-dict (meta data)
+             (let ((m (caja-valor meta)))
+               (if m
+                   (and (equal? (car m) kdesc) (equal? (caddr m) vdesc))
+                   (if (todos? (lambda (p) (and (kok? (car p)) (vok? (cdr p))))
+                               (caja-valor data))
+                       (begin (caja-set! meta (list kdesc kok? vdesc vok?)) #t)
+                       #f))))))))
+
 ;; ================= fin bloque Integrante 3 =================
 
 ;;Sistema de tipos y validacion
