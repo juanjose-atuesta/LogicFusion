@@ -139,6 +139,22 @@
           ((pred (car ls)) #t)
           (else (existe? pred (cdr ls))))))
 
+;; Instancia SAT como struct propio (no es string)
+(define-datatype instancia-sat instancia-sat?
+  (una-instancia-sat
+   (n integer?)
+   (clausulas (list-of (list-of integer?)))))
+
+;; Convierte el AST del parser a listas
+(define clausulas-sat->listas
+  (lambda (c)
+    (cases clausulas-sat c
+      (un-clausulas-sat (clausulas)
+        (map (lambda (cl)
+               (cases clausula-sat cl
+                 (un-clausula-sat (literales) literales)))
+             clausulas)))))
+
 ;; validación numérica para primitivas
 (define exigir-numeros
   (lambda (quien args)
