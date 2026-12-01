@@ -194,17 +194,17 @@
   (lambda (v)
     (if (not (instancia-sat? v))
         (eopl:error 'solve "Se esperaba una instancia SAT, llego ~s" v)
-        (let* ((n (una-instancia-sat-n v))
-               (clausulas (una-instancia-sat-clausulas v)))
-          (let loop ((i 0))
-            (if (>= i (expt 2 n))
-                (list 'insatisfactible '())
-                (let ((asig (map (lambda (j) (odd? (quotient i (expt 2 j))))
-                                 (iota n))))
-                  (if (sat-satisfactible? clausulas asig)
-                      (list 'satisfactible
-                            (map (lambda (b) (if b 'True 'False)) asig))
-                      (loop (+ i 1))))))))))
+        (cases instancia-sat v
+          (una-instancia-sat (n clausulas)
+            (let loop ((i 0))
+              (if (>= i (expt 2 n))
+                  (list 'insatisfactible '())
+                  (let ((asig (map (lambda (j) (odd? (quotient i (expt 2 j))))
+                                   (iota n))))
+                    (if (sat-satisfactible? clausulas asig)
+                        (list 'satisfactible
+                              (map (lambda (b) (if b 'True 'False)) asig))
+                        (loop (+ i 1)))))))))))
 
 ;; validación numérica para primitivas
 (define exigir-numeros
