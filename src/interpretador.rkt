@@ -569,6 +569,30 @@
                      (dict-append! (car args) (cadr args) (caddr args)))
       ((keys-dict)   (exigir-aridad nombre args 1) (dict-keys (car args)))
       ((values-dict) (exigir-aridad nombre args 1) (dict-values (car args)))
+
+      ((+) (exigir-aridad nombre args 2) (exigir-numeros nombre args) (+ (car args) (cadr args)))
+      ((-) (exigir-aridad nombre args 2) (exigir-numeros nombre args) (- (car args) (cadr args)))
+      ((*) (exigir-aridad nombre args 2) (exigir-numeros nombre args) (* (car args) (cadr args)))
+      ((/) (exigir-aridad nombre args 2) (exigir-numeros nombre args)
+           (if (zero? (cadr args)) (eopl:error nombre "Division por cero") (/ (car args) (cadr args))))
+
+      ((==) (exigir-aridad nombre args 2) (equal? (car args) (cadr args)))
+      ((!=) (exigir-aridad nombre args 2) (not (equal? (car args) (cadr args))))
+      ((>)  (exigir-aridad nombre args 2) (> (car args) (cadr args)))
+      ((<)  (exigir-aridad nombre args 2) (< (car args) (cadr args)))
+      ((>=) (exigir-aridad nombre args 2) (>= (car args) (cadr args)))
+      ((<=) (exigir-aridad nombre args 2) (<= (car args) (cadr args)))
+
+      ((longitud) (exigir-aridad nombre args 1)
+                  (if (string? (car args)) (string-length (car args))
+                      (eopl:error nombre "Se esperaba string, llego ~s" (car args))))
+      ((concatenar) (exigir-aridad nombre args 2)
+                    (if (and (string? (car args)) (string? (cadr args)))
+                        (string-append (car args) (cadr args))
+                        (eopl:error nombre "Se esperaban strings")))
+
+      ((print) (for-each display args) (newline) 0)
+      ((solve) (exigir-aridad nombre args 1) (apply-solve (car args)))
       (else (eopl:error 'apply-prim-datos "Primitiva desconocida: ~s" nombre)))))
 
 ;;Sistema de tipos y validacion
