@@ -212,7 +212,8 @@
     (for-each
      (lambda (a)
        (if (not (number? a))
-           (eopl:error quien "Se esperaban numeros, llego ~s" a)))
+           (eopl:error quien "Se esperaban numeros, llego ~s" a)
+           #t)) ;; <-- Agregamos el "else" aquí
      args)))
 
 ;; entero exacto: 3 si, 3.0 no (integer? 3.0 da #t en racket)
