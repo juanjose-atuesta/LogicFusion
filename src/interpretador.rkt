@@ -177,6 +177,36 @@
         clausulas)
        (una-instancia-sat n clausulas)))))
 
+;; verifica si una asignacion hace verdadera la fórmula
+(define sat-satisfactible?
+  (lambda (clausulas asignacion)
+    (todos?
+     (lambda (cl)
+       (existe?
+        (lambda (lit)
+          (let ((v (list-ref asignacion (- (abs lit) 1))))
+            (if (> lit 0) v (not v))))
+        cl))
+     clausulas)))
+
+;; recorre los números del 0 al 2^n - 1
+(define apply-solve
+  (lambda (v)
+    (if (not (instancia-sat? v))
+        (eopl:error 'solve "Se esperaba una instancia SAT, llego ~s" v)
+        (let* ((n (una-instancia-sat-n v))
+               (clausulas (una-instancia-sat-clausulas v)))
+          (let loop ((i 0))
+            (if (>= i (expt 2 n))
+                (list 'insatisfactible '())
+                (let ((asig (map (lambda (j) (odd? (quotient i (expt 2 j))))
+                                 (iota n))))
+                  (if (sat-satisfactible? clausulas asig)
+                      (list 'satisfactible
+                            (map (lambda (b) (if b 'True 'False)) asig))
+                      (loop (+ i 1))))))))))
+
+
 
 ;; validación numérica para primitivas
 (define exigir-numeros
