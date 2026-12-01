@@ -86,7 +86,9 @@
     (prim-datos ("set-dict") prim-set-dict)
     (prim-datos ("append-dict") prim-append-dict)
     (prim-datos ("keys-dict") prim-keys-dict)
-    (prim-datos ("values-dict") prim-values-dict)))
+    (prim-datos ("values-dict") prim-values-dict)
+    (clausulas-sat ("(" (separated-list clausula-sat "and") ")") un-clausulas-sat)
+    (clausula-sat ("(" (separated-list numero "or") ")") un-clausula-sat)))
 
 ;;Generar Datatypes y parser
 (sllgen:make-define-datatypes scanner-spec grammar)
