@@ -48,6 +48,7 @@
     (expresion ("call" identificador "(" (separated-list expresion ",") ")") app-exp)
     (expresion ("BLOCK" bloque) block-exp)
     (expresion ("LOCALS" "{" (arbno declaracion-global) "}" bloque) locals-exp)
+    (expresion ("FNC" numero clausulas-sat) sat-exp)
     (bloque ("{" (arbno sentencia) "}") un-bloque)
     (sentencia (expresion ";") sent-exp)
     (sentencia ("return" expresion ";") sent-return)
