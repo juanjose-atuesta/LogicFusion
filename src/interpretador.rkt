@@ -132,6 +132,22 @@
           ((pred (car ls)) (todos? pred (cdr ls)))
           (else #f))))
 
+;; analogo a todos?, pero para ver si al menso 1 cumple
+(define existe?
+  (lambda (pred ls)
+    (cond ((null? ls) #f)
+          ((pred (car ls)) #t)
+          (else (existe? pred (cdr ls))))))
+
+;; validación numérica para primitivas
+(define exigir-numeros
+  (lambda (quien args)
+    (for-each
+     (lambda (a)
+       (if (not (number? a))
+           (eopl:error quien "Se esperaban numeros, llego ~s" a)))
+     args)))
+
 ;; entero exacto: 3 si, 3.0 no (integer? 3.0 da #t en racket)
 (define entero-exacto?
   (lambda (x) (and (number? x) (integer? x) (exact? x))))
