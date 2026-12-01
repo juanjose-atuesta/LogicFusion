@@ -206,8 +206,6 @@
                             (map (lambda (b) (if b 'True 'False)) asig))
                       (loop (+ i 1))))))))))
 
-
-
 ;; validación numérica para primitivas
 (define exigir-numeros
   (lambda (quien args)
@@ -583,7 +581,7 @@
       (tipo-float () (number? val))
       (tipo-string () (string? val))
       (tipo-bool () (boolean? val))
-      (tipo-sat () #t)
+      (tipo-sat () (instancia-sat? val))
       (tipo-proc () (procval? val))
       ;;los tres tipos compuestos validan elementos y tipo declarado
       (tipo-list (t1)
