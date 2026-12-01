@@ -139,13 +139,13 @@
           ((pred (car ls)) #t)
           (else (existe? pred (cdr ls))))))
 
-;; Instancia SAT como struct propio (no es string)
+;; instancia SAT como struct propio (no es string)
 (define-datatype instancia-sat instancia-sat?
   (una-instancia-sat
    (n integer?)
    (clausulas (list-of (list-of integer?)))))
 
-;; Convierte el AST del parser a listas
+;; convierte el AST del parser a listas
 (define clausulas-sat->listas
   (lambda (c)
     (cases clausulas-sat c
@@ -154,6 +154,29 @@
                (cases clausula-sat cl
                  (un-clausula-sat (literales) literales)))
              clausulas)))))
+
+;; validaciones(n > 0, literales != 0, etc)
+(define sat-construir
+  (lambda (n clausulas)
+    (cond
+      ((not (and (entero-exacto? n) (> n 0)))
+       (eopl:error 'FNC "El numero de variables debe ser un entero positivo, llego ~s" n))
+      ((todos? null? clausulas)
+       (eopl:error 'FNC "Cada clausula debe tener al menos un literal"))
+      (else
+       (for-each
+        (lambda (cl)
+          (for-each
+           (lambda (lit)
+             (cond
+               ((not (entero-exacto? lit))
+                (eopl:error 'FNC "Cada literal debe ser un entero, llego ~s" lit))
+               ((or (= lit 0) (> (abs lit) n))
+                (eopl:error 'FNC "Literal ~s fuera del rango 1..~s" lit n))))
+           cl))
+        clausulas)
+       (una-instancia-sat n clausulas)))))
+
 
 ;; validación numérica para primitivas
 (define exigir-numeros
