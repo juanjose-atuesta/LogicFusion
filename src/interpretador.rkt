@@ -637,7 +637,12 @@
       (prim-dict? () 'dict?) (prim-create-dict () 'create-dict) (prim-make-dict () 'make-dict)
       (prim-ref-dict () 'ref-dict) (prim-set-dict () 'set-dict)
       (prim-append-dict () 'append-dict) (prim-keys-dict () 'keys-dict)
-      (prim-values-dict () 'values-dict))))
+      (prim-values-dict () 'values-dict)
+      (prim-suma () '+) (prim-resta () '-) (prim-mult () '*) (prim-div () '/)
+      (prim-igual () '==) (prim-distinto () '!=)
+      (prim-mayor () '>) (prim-menor () '<) (prim-mayor-igual () '>=) (prim-menor-igual () '<=)
+      (prim-longitud () 'longitud) (prim-concatenar () 'concatenar)
+      (prim-print () 'print) (prim-solve () 'solve))))
 
 ;;Referencias basado en el interpretador_asign, ademas de la posicion y el vector, guarda el tipo si es const
 (define-datatype reference reference?
