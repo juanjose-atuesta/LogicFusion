@@ -1029,4 +1029,15 @@ PROGRAM { proc main() { return BLOCK { call cambia(a); a; }; } }"))
   (armar-programa "vector<int> v = [1]; dict<string,int> d = create-dict(); list<int> l = empty;"
             "if (vector?(v)) { if (dict?(d)) { if (list?(l)) { return 111; } else { return 0; } } else { return 0; } } else { return 0; }"))
 
+(prueba "suma" 5 (armar-programa "" "return +(2, 3);"))
+(prueba "multiplicacion" 12 (armar-programa "" "return *(3, 4);"))
+(prueba "division" 5 (armar-programa "" "return /(10, 2);"))
+(prueba "igualdad" #t (armar-programa "" "return ==(3, 3);"))
+(prueba "mayor que" #t (armar-programa "" "return >(5, 3);"))
+(prueba "longitud string" 4 (armar-programa "" "return longitud(\"hola\");"))
+(prueba "concatenar" "holamundo" (armar-programa "" "return concatenar(\"hola\", \"mundo\");"))
+
+(prueba "SAT insatisfactible" '(insatisfactible ())
+  (armar-programa "sat x = FNC 2 ((1 or 2) and (-1) and (-2));" "return solve(x);"))
+
 ;; los casos de error se prueban aparte porque eopl:error detiene la ejecucion
