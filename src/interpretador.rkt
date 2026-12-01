@@ -839,7 +839,8 @@
       (vector-lit (rands) (vector-nuevo (eval-args rands env)))
       (dict-lit (ks vs) (dict-nuevo (eval-args ks env) (eval-args vs env)))
       (prim-datos-exp (p rands)
-                      (apply-prim-datos (prim-datos->simbolo p) (eval-args rands env))))))
+                      (apply-prim-datos (prim-datos->simbolo p) (eval-args rands env)))
+      (sat-exp (n clausulas) (sat-construir n (clausulas-sat->listas clausulas))))))
 
 (define eval-bloque
   (lambda (blq env)
