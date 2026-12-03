@@ -206,6 +206,18 @@
                               (map (lambda (b) (if b 'True 'False)) asig))
                         (loop (+ i 1)))))))))))
 
+;; == y != : numeros con = (asi 3 == 3.0), lo demas con equal?
+(define igual-valor?
+  (lambda (a b)
+    (if (and (number? a) (number? b)) (= a b) (equal? a b))))
+
+;; para > < >= <= : numeros tal cual, booleanos como False = 0 y True = 1
+(define a-comparable
+  (lambda (quien x)
+    (cond ((number? x) x)
+          ((boolean? x) (if x 1 0))
+          (else (eopl:error quien "Solo se comparan int, float y bool, llego ~s" x)))))
+
 ;; validación numérica para primitivas
 (define exigir-numeros
   (lambda (quien args)
@@ -575,14 +587,19 @@
       ((-) (exigir-aridad nombre args 2) (exigir-numeros nombre args) (- (car args) (cadr args)))
       ((*) (exigir-aridad nombre args 2) (exigir-numeros nombre args) (* (car args) (cadr args)))
       ((/) (exigir-aridad nombre args 2) (exigir-numeros nombre args)
-           (if (zero? (cadr args)) (eopl:error nombre "Division por cero") (/ (car args) (cadr args))))
+           (cond ((zero? (cadr args)) (eopl:error nombre "Division por cero"))
+                 ((and (entero-exacto? (car args)) (entero-exacto? (cadr args)))
+                  (quotient (car args) (cadr args)))
+                 (else (exact->inexact (/ (car args) (cadr args))))))
+      
 
-      ((==) (exigir-aridad nombre args 2) (equal? (car args) (cadr args)))
-      ((!=) (exigir-aridad nombre args 2) (not (equal? (car args) (cadr args))))
-      ((>)  (exigir-aridad nombre args 2) (> (car args) (cadr args)))
-      ((<)  (exigir-aridad nombre args 2) (< (car args) (cadr args)))
-      ((>=) (exigir-aridad nombre args 2) (>= (car args) (cadr args)))
-      ((<=) (exigir-aridad nombre args 2) (<= (car args) (cadr args)))
+      ((==) (exigir-aridad nombre args 2) (igual-valor? (car args) (cadr args)))
+      ((!=) (exigir-aridad nombre args 2) (not (igual-valor? (car args) (cadr args))))
+      ((>)  (exigir-aridad nombre args 2) (> (a-comparable nombre (car args)) (a-comparable nombre (cadr args))))
+      ((<)  (exigir-aridad nombre args 2) (< (a-comparable nombre (car args)) (a-comparable nombre (cadr args))))
+      ((>=) (exigir-aridad nombre args 2) (>= (a-comparable nombre (car args)) (a-comparable nombre (cadr args))))
+      ((<=) (exigir-aridad nombre args 2) (<= (a-comparable nombre (car args)) (a-comparable nombre (cadr args))))
+      
 
       ((longitud) (exigir-aridad nombre args 1)
                   (if (string? (car args)) (string-length (car args))
@@ -1040,5 +1057,22 @@ PROGRAM { proc main() { return BLOCK { call cambia(a); a; }; } }"))
 
 (prueba "SAT insatisfactible" '(insatisfactible ())
   (armar-programa "sat x = FNC 2 ((1 or 2) and (-1) and (-2));" "return solve(x);"))
+
+(scan&parse "GLOBALS { int a = 10; float pi = 3.1415; string nombre = \"Robinson\"; bool docente? = True; void sinTipo = 5; const int valor = 10; } PROGRAM { proc main() { return a; } }")
+(scan&parse "GLOBALS { list<int> l = list(1, 2, 3); vector<float> v = [1.5, 2.3]; dict<string,int> d = {\"Juan\": 25, \"Ana\": 30}; sat s = FNC 3 ((1 or -2) and (2)); } PROGRAM { proc main() { return l; } }")
+(scan&parse "GLOBALS { proc square = lambda(int x) { return *(x, x); }; int a = 4; } PROGRAM { proc main() { return call square(a); } }")
+(scan&parse "GLOBALS { int a = 5; } PROGRAM { proc main() { set a -> 9; return a; } }")
+(scan&parse "GLOBALS { int a = 1; } PROGRAM { proc main() { return BLOCK { print(\"hola\"); a; }; } }")
+(scan&parse "GLOBALS { int a = 1; } PROGRAM { proc main() { return LOCALS { int b = 2; } { +(a, b); }; } }")
+(scan&parse "GLOBALS { int edad = 20; } PROGRAM { proc main() { if (>=(edad, 18)) { \"Mayor\"; } else { \"Menor\"; } } }")
+(scan&parse "GLOBALS { string c = \"rojo\"; } PROGRAM { proc main() { switch c { case \"rojo\": { 1; } default: { 0; } } } }")
+(scan&parse "GLOBALS { int i = 0; } PROGRAM { proc main() { while (<(i, 5)) { set i -> +(i, 1); } return i; } }")
+(scan&parse "GLOBALS { int i = 0; int r = 1; } PROGRAM { proc main() { for (set i -> 1; <=(i, 5); set i -> +(i, 1)) { set r -> *(r, i); } return r; } }")
+(scan&parse "GLOBALS { list<int> l = empty; } PROGRAM { proc main() { return length(append(make-list(1, l), list(2))); } }")
+(scan&parse "GLOBALS { vector<int> v = make-vector(3); } PROGRAM { proc main() { set-vector(v, 0, 7); append-vector(v, 8); return ref-vector(v, 0); } }")
+(scan&parse "GLOBALS { dict<string,int> d = create-dict(); } PROGRAM { proc main() { set-dict(d, \"edad\", 34); return keys-dict(d); } }")
+(scan&parse "GLOBALS { string s = \"hola\"; } PROGRAM { proc main() { return concatenar(s, \"mundo\"); } }")
+(scan&parse "GLOBALS { sat x = FNC 2 ((1 or 2) and (-1) and (-2)); } PROGRAM { proc main() { return solve(x); } }")
+
 
 ;; los casos de error se prueban aparte porque eopl:error detiene la ejecucion
