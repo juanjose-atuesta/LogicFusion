@@ -47,9 +47,9 @@
     (expresion ("lambda" "(" (separated-list tipo identificador ",") ")" bloque) lambda-exp)
     (expresion ("call" identificador "(" (separated-list expresion ",") ")") app-exp)
     (expresion ("BLOCK" bloque) block-exp)
-    (expresion ("LOCALS" "{" (arbno declaracion-global) "}" bloque) locals-exp)
+    (expresion ("LOCALS" "{" declaracion-global (arbno declaracion-global) "}" bloque) locals-exp)
     (expresion ("FNC" numero clausulas-sat) sat-exp)
-    (bloque ("{" (arbno sentencia) "}") un-bloque)
+    (bloque ("{" sentencia (arbno sentencia) "}") un-bloque)
     (sentencia (expresion ";") sent-exp)
     (sentencia ("return" expresion ";") sent-return)
     (sentencia ("if" "(" expresion ")" bloque "else" bloque) sent-if)
@@ -832,8 +832,8 @@
                      (eopl:error 'app-exp "Se intento aplicar algo que no es un procedimiento: ~s" id))))
       (block-exp (blq)
                  (eval-bloque blq env))
-      (locals-exp (decls blq)
-                  (eval-bloque blq (extend-env-globals decls env)))
+      (locals-exp (decl decls blq)
+                  (eval-bloque blq (extend-env-globals (cons decl decls) env)))
       ;;estructuras de datos: literales y primitivas
       (empty-lit () '())
       (list-lit (rands) (eval-args rands env))
@@ -846,8 +846,8 @@
 (define eval-bloque
   (lambda (blq env)
     (cases bloque blq
-      (un-bloque (sents)
-                 (let loop ((ss sents) (ultimo 0))
+      (un-bloque (sent sents)
+                 (let loop ((ss (cons sent sents)) (ultimo 0))
                    (if (null? ss)
                        ultimo
                        (loop (cdr ss) (eval-sentencia (car ss) env))))))))
