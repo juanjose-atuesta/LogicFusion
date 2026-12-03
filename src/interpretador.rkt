@@ -101,6 +101,11 @@
     (prim-datos ("concatenar") prim-concatenar)
     (prim-datos ("print") prim-print)
     (prim-datos ("solve") prim-solve)
+    (prim-datos ("mod") prim-mod)
+    (prim-datos ("<>") prim-diferente)
+    (prim-datos ("and") prim-and)
+    (prim-datos ("or") prim-or)
+    (prim-datos ("not") prim-not)
     (clausulas-sat ("(" (separated-list clausula-sat "and") ")") un-clausulas-sat)
     (clausula-sat ("(" (separated-list numero "or") ")") un-clausula-sat)))
 
@@ -227,6 +232,16 @@
            (eopl:error quien "Se esperaban numeros, llego ~s" a)
            #t)) ;; <-- Agregamos el "else" aquí
      args)))
+
+(define exigir-booleanos
+  (lambda (quien args)
+    (for-each
+     (lambda (a)
+       (if (not (boolean? a))
+           (eopl:error quien "Se esperaban booleanos, llego ~s" a)
+           #t))
+     args)))
+
 
 ;; entero exacto: 3 si, 3.0 no (integer? 3.0 da #t en racket)
 (define entero-exacto?
@@ -611,6 +626,15 @@
 
       ((print) (for-each display args) (newline) 0)
       ((solve) (exigir-aridad nombre args 1) (apply-solve (car args)))
+      ((mod) (exigir-aridad nombre args 2) (exigir-numeros nombre args)
+             (cond ((zero? (cadr args)) (eopl:error nombre "Modulo por cero"))
+                   ((and (entero-exacto? (car args)) (entero-exacto? (cadr args)))
+                    (modulo (car args) (cadr args)))
+                   (else (exact->inexact (- (car args) (* (cadr args) (floor (/ (car args) (cadr args)))))))))
+      ((<>) (exigir-aridad nombre args 2) (not (igual-valor? (car args) (cadr args))))
+      ((and) (exigir-aridad nombre args 2) (exigir-booleanos nombre args) (and (car args) (cadr args)))
+      ((or) (exigir-aridad nombre args 2) (exigir-booleanos nombre args) (or (car args) (cadr args)))
+      ((not) (exigir-aridad nombre args 1) (exigir-booleanos nombre args) (not (car args)))
       (else (eopl:error 'apply-prim-datos "Primitiva desconocida: ~s" nombre)))))
 
 ;;Sistema de tipos y validacion
@@ -684,7 +708,9 @@
       (prim-igual () '==) (prim-distinto () '!=)
       (prim-mayor () '>) (prim-menor () '<) (prim-mayor-igual () '>=) (prim-menor-igual () '<=)
       (prim-longitud () 'longitud) (prim-concatenar () 'concatenar)
-      (prim-print () 'print) (prim-solve () 'solve))))
+      (prim-print () 'print) (prim-solve () 'solve)
+      (prim-mod () 'mod) (prim-diferente () '<>) 
+      (prim-and () 'and) (prim-or () 'or) (prim-not () 'not))))
 
 ;;Referencias basado en el interpretador_asign, ademas de la posicion y el vector, guarda el tipo si es const
 (define-datatype reference reference?
